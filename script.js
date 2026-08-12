@@ -390,7 +390,7 @@ function renderSiswaCards() {
       "bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col items-center justify-between space-y-3 relative overflow-hidden";
     card.innerHTML = `
             <div class="w-full bg-indigo-800 text-white p-2 text-center text-[10px] font-bold rounded-xl tracking-wider flex items-center justify-center space-x-2">
-                <img src="https://upload.wikimedia.org/wikipedia/commons/9/9c/Logo_Tut_Wuri_Handayani.png" class="w-4 h-4 object-contain bg-white rounded p-0.5">
+                <img src="./image/onsit.jpeg" class="w-4 h-4 object-contain bg-white rounded p-0.5">
                 <span>SMPN 162 JAKARTA</span>
             </div>
             <div class="text-center space-y-0.5">
@@ -440,7 +440,14 @@ function deleteSiswa(idx) {
 
 function renderRekapAdmin() {
   const tbody = document.getElementById("table-rekap-admin-body");
-  tbody.innerHTML = dataAbsensi
+  const filterDate = document.getElementById("admin-filter-date")?.value;
+
+  let filteredLogs = dataAbsensi;
+  if (filterDate) {
+    filteredLogs = dataAbsensi.filter((a) => a.waktu.startsWith(filterDate));
+  }
+
+  tbody.innerHTML = filteredLogs
     .map(
       (a) => `
         <tr class="hover:bg-slate-50">
@@ -592,15 +599,36 @@ function renderGuruDashboard() {
   const assignedClass = currentUser.kelas || "Kelas 9-B";
   const siswaKelas = dataSiswa.filter((s) => s.kelas === assignedClass);
 
+  // Ambil tanggal hari ini (YYYY-MM-DD)
+  const now = new Date();
+  const todayStr =
+    now.getFullYear() +
+    "-" +
+    String(now.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(now.getDate()).padStart(2, "0");
+
+  // Hitung statistik hari ini
   const hadirCount = dataAbsensi.filter(
-    (a) => a.kelas === assignedClass && a.status === "Hadir",
+    (a) =>
+      a.kelas === assignedClass &&
+      a.status === "Hadir" &&
+      a.waktu.startsWith(todayStr),
   ).length;
+
   const izinCount = dataAbsensi.filter(
     (a) =>
       a.kelas === assignedClass &&
-      (a.status === "Izin" || a.status === "Sakit"),
+      (a.status === "Izin" || a.status === "Sakit") &&
+      a.waktu.startsWith(todayStr),
   ).length;
-  const alpaCount = Math.max(0, siswaKelas.length - (hadirCount + izinCount));
+
+  const alpaCount = dataAbsensi.filter(
+    (a) =>
+      a.kelas === assignedClass &&
+      a.status === "Alpa" &&
+      a.waktu.startsWith(todayStr),
+  ).length;
 
   document.getElementById("guru-stat-hadir").innerText = hadirCount;
   document.getElementById("guru-stat-izin").innerText = izinCount;
@@ -609,23 +637,88 @@ function renderGuruDashboard() {
   const tbody = document.getElementById("table-guru-siswa-body");
   tbody.innerHTML = siswaKelas
     .map((s) => {
-      const isHadir = dataAbsensi.some(
-        (a) => a.nisn === s.nisn && a.status === "Hadir",
+      // Cari catatan absensi siswa untuk hari ini
+      const todayLog = dataAbsensi.find(
+        (a) => a.nisn === s.nisn && a.waktu.startsWith(todayStr),
       );
+
+      const currentStatus = todayLog ? todayLog.status : "Belum Presensi";
+
+      // Badge status warna
+      let badgeClass = "bg-slate-100 text-slate-500";
+      if (currentStatus === "Hadir")
+        badgeClass = "bg-emerald-100 text-emerald-800";
+      else if (currentStatus === "Izin")
+        badgeClass = "bg-amber-100 text-amber-800";
+      else if (currentStatus === "Sakit")
+        badgeClass = "bg-blue-100 text-blue-800";
+      else if (currentStatus === "Alpa")
+        badgeClass = "bg-rose-100 text-rose-800";
+
       return `
             <tr class="hover:bg-slate-50">
                 <td class="p-4 font-mono">${s.nisn}</td>
                 <td class="p-4 font-semibold text-slate-900">${s.nama}</td>
                 <td class="p-4">${s.kelas}</td>
                 <td class="p-4 text-center">
-                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${isHadir ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-500"}">
-                        ${isHadir ? "Hadir" : "Belum Presensi"}
+                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${badgeClass}">
+                        ${currentStatus}
                     </span>
+                </td>
+                <td class="p-4 text-center">
+                    <select onchange="updateStatusSiswaByGuru('${s.nisn}', '${s.nama}', '${s.kelas}', this.value)" 
+                            class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm cursor-pointer">
+                        <option value="" disabled selected>Ubah Status...</option>
+                        <option value="Hadir" ${currentStatus === "Hadir" ? "disabled" : ""}>Hadir</option>
+                        <option value="Izin" ${currentStatus === "Izin" ? "disabled" : ""}>Izin</option>
+                        <option value="Sakit" ${currentStatus === "Sakit" ? "disabled" : ""}>Sakit</option>
+                        <option value="Alpa" ${currentStatus === "Alpa" ? "disabled" : ""}>Alpa</option>
+                    </select>
                 </td>
             </tr>
         `;
     })
     .join("");
+}
+
+// Fungsi Edit Kehadiran oleh Guru / Wali Kelas
+function updateStatusSiswaByGuru(nisn, nama, kelas, newStatus) {
+  if (!newStatus) return;
+
+  const now = new Date();
+  const todayStr =
+    now.getFullYear() +
+    "-" +
+    String(now.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(now.getDate()).padStart(2, "0");
+  const timeStr =
+    todayStr +
+    " " +
+    String(now.getHours()).padStart(2, "0") +
+    ":" +
+    String(now.getMinutes()).padStart(2, "0");
+
+  // Cari catatan absensi siswa hari ini
+  const existingIndex = dataAbsensi.findIndex(
+    (a) => a.nisn === nisn && a.waktu.startsWith(todayStr),
+  );
+
+  if (existingIndex !== -1) {
+    dataAbsensi[existingIndex].status = newStatus;
+  } else {
+    dataAbsensi.unshift({
+      waktu: timeStr,
+      nisn: nisn,
+      nama: nama,
+      kelas: kelas,
+      status: newStatus,
+    });
+  }
+
+  saveDataToStorage();
+  renderGuruDashboard();
+  renderGuruRekap();
 }
 
 function renderGuruRekap() {
@@ -732,5 +825,23 @@ function renderSiswaRekap() {
 }
 
 function downloadOrPrintSelfCard() {
-  window.print();
+  const printableArea = document.getElementById("printable-area");
+  if (!printableArea) {
+    window.print();
+    return;
+  }
+
+  const originalContent = printableArea.innerHTML;
+  const cardElement = document.querySelector("#siswa-tab-kartu .max-w-sm");
+
+  if (cardElement) {
+    printableArea.innerHTML = `<div class="flex justify-center p-4">${cardElement.outerHTML}</div>`;
+    window.print();
+    setTimeout(() => {
+      printableArea.innerHTML = originalContent;
+      renderSiswaCards();
+    }, 500);
+  } else {
+    window.print();
+  }
 }
