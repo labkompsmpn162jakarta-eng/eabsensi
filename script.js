@@ -65,6 +65,17 @@ window.onload = () => {
     dataAbsensi = JSON.parse(localStorage.getItem("absensi_rekap"));
   }
 
+  // Otomatis mengonversi data lama jika masih tersimpan kelas 8 di localStorage
+  dataGuru.forEach((g) => {
+    if (g.kelas && g.kelas.includes("8")) g.kelas = g.kelas.replace("8", "9");
+  });
+  dataSiswa.forEach((s) => {
+    if (s.kelas && s.kelas.includes("8")) s.kelas = s.kelas.replace("8", "9");
+  });
+  dataAbsensi.forEach((a) => {
+    if (a.kelas && a.kelas.includes("8")) a.kelas = a.kelas.replace("8", "9");
+  });
+
   saveDataToStorage();
 };
 
@@ -82,8 +93,10 @@ function setLoginRole(role) {
   });
 
   const activeBtn = document.getElementById(`role-btn-${role}`);
-  activeBtn.classList.add("bg-white", "text-indigo-600", "shadow-sm");
-  activeBtn.classList.remove("text-slate-500");
+  if (activeBtn) {
+    activeBtn.classList.add("bg-white", "text-indigo-600", "shadow-sm");
+    activeBtn.classList.remove("text-slate-500");
+  }
 
   document.getElementById("login-role").value = role;
 
@@ -401,9 +414,8 @@ function addSiswa(e) {
   e.preventDefault();
   const nama = document.getElementById("siswa-nama").value;
   const nisn = document.getElementById("siswa-nisn").value;
-  const kelas = document.getElementById("siswa-kelas").value; // Ambil nilai dropdown pilihan terbaru
+  const kelas = document.getElementById("siswa-kelas").value;
 
-  // Cari apakah siswa sudah ada, jika ada perbarui, jika tidak tambahkan baru
   const existingIndex = dataSiswa.findIndex((s) => s.nisn === nisn);
   if (existingIndex !== -1) {
     dataSiswa[existingIndex] = { nama, nisn, kelas };
@@ -411,7 +423,6 @@ function addSiswa(e) {
     dataSiswa.push({ nama, nisn, kelas });
   }
 
-  // Jika siswa yang diubah adalah pengguna yang sedang login
   if (currentUser && currentUser.nisn === nisn) {
     currentUser.kelas = kelas;
   }
