@@ -130,21 +130,6 @@ function setLoginRole(role) {
   }
 }
 
-function quickLogin(role) {
-  setLoginRole(role);
-  if (role === "admin") {
-    document.getElementById("login-field1").value = "admin";
-    document.getElementById("login-field2").value = "12345";
-  } else if (role === "guru") {
-    document.getElementById("login-field1").value = "Budi Santoso";
-    document.getElementById("login-field2").value = "197805122005011002";
-  } else if (role === "siswa") {
-    document.getElementById("login-field1").value = "Andi Pratama";
-    document.getElementById("login-field2").value = "0058912341";
-  }
-  handleLogin(new Event("submit"));
-}
-
 function handleLogin(e) {
   if (e) e.preventDefault();
   const role = document.getElementById("login-role").value;
@@ -157,7 +142,7 @@ function handleLogin(e) {
     if (val1.toLowerCase() === "admin" && val2 === "12345") {
       currentUser = { nama: "Administrator", sub: "admin@smpn162.sch.id" };
     } else {
-      alert("Username/Password Admin salah! (Gunakan demo: admin / 12345)");
+      alert("Username/Password Admin salah! (Gunakan: admin / 12345)");
       return;
     }
   } else if (role === "guru") {
@@ -599,7 +584,6 @@ function renderGuruDashboard() {
   const assignedClass = currentUser.kelas || "Kelas 9-B";
   const siswaKelas = dataSiswa.filter((s) => s.kelas === assignedClass);
 
-  // Ambil tanggal hari ini (YYYY-MM-DD)
   const now = new Date();
   const todayStr =
     now.getFullYear() +
@@ -608,7 +592,6 @@ function renderGuruDashboard() {
     "-" +
     String(now.getDate()).padStart(2, "0");
 
-  // Hitung statistik hari ini
   const hadirCount = dataAbsensi.filter(
     (a) =>
       a.kelas === assignedClass &&
@@ -637,14 +620,12 @@ function renderGuruDashboard() {
   const tbody = document.getElementById("table-guru-siswa-body");
   tbody.innerHTML = siswaKelas
     .map((s) => {
-      // Cari catatan absensi siswa untuk hari ini
       const todayLog = dataAbsensi.find(
         (a) => a.nisn === s.nisn && a.waktu.startsWith(todayStr),
       );
 
       const currentStatus = todayLog ? todayLog.status : "Belum Presensi";
 
-      // Badge status warna
       let badgeClass = "bg-slate-100 text-slate-500";
       if (currentStatus === "Hadir")
         badgeClass = "bg-emerald-100 text-emerald-800";
@@ -681,7 +662,6 @@ function renderGuruDashboard() {
     .join("");
 }
 
-// Fungsi Edit Kehadiran oleh Guru / Wali Kelas
 function updateStatusSiswaByGuru(nisn, nama, kelas, newStatus) {
   if (!newStatus) return;
 
@@ -699,7 +679,6 @@ function updateStatusSiswaByGuru(nisn, nama, kelas, newStatus) {
     ":" +
     String(now.getMinutes()).padStart(2, "0");
 
-  // Cari catatan absensi siswa hari ini
   const existingIndex = dataAbsensi.findIndex(
     (a) => a.nisn === nisn && a.waktu.startsWith(todayStr),
   );
