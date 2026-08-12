@@ -6,15 +6,15 @@ let dataGuru = [
   {
     nama: "Budi Santoso, M.Pd.",
     nip: "197805122005011002",
-    kelas: "Kelas 8-B",
+    kelas: "Kelas 9-B",
   },
-  { nama: "Siti Rahma, S.Si.", nip: "198503202010012005", kelas: "Kelas 8-C" },
+  { nama: "Siti Rahma, S.Si.", nip: "198503202010012005", kelas: "Kelas 9-C" },
 ];
 
 let dataSiswa = [
-  { nama: "Andi Pratama", nisn: "0058912341", kelas: "Kelas 8-B" },
-  { nama: "Siti Nurhaliza", nisn: "0061239872", kelas: "Kelas 8-B" },
-  { nama: "Rizky Ramadhan", nisn: "0073216549", kelas: "Kelas 8-A" },
+  { nama: "Andi Pratama", nisn: "0058912341", kelas: "Kelas 9-B" },
+  { nama: "Siti Nurhaliza", nisn: "0061239872", kelas: "Kelas 9-B" },
+  { nama: "Rizky Ramadhan", nisn: "0073216549", kelas: "Kelas 9-A" },
 ];
 
 let dataAbsensi = [
@@ -22,28 +22,28 @@ let dataAbsensi = [
     waktu: "2026-08-12 06:45:10",
     nisn: "0058912341",
     nama: "Andi Pratama",
-    kelas: "Kelas 8-B",
+    kelas: "Kelas 9-B",
     status: "Hadir",
   },
   {
     waktu: "2026-08-11 06:50:12",
     nisn: "0058912341",
     nama: "Andi Pratama",
-    kelas: "Kelas 8-B",
+    kelas: "Kelas 9-B",
     status: "Hadir",
   },
   {
     waktu: "2026-08-10 07:05:00",
     nisn: "0058912341",
     nama: "Andi Pratama",
-    kelas: "Kelas 8-B",
+    kelas: "Kelas 9-B",
     status: "Izin",
   },
   {
     waktu: "2026-08-12 07:01:22",
     nisn: "0061239872",
     nama: "Siti Nurhaliza",
-    kelas: "Kelas 8-B",
+    kelas: "Kelas 9-B",
     status: "Izin",
   },
 ];
@@ -578,7 +578,7 @@ function startGuruCamera(facingMode) {
 }
 
 function renderGuruDashboard() {
-  const assignedClass = currentUser.kelas || "Kelas 8-B";
+  const assignedClass = currentUser.kelas || "Kelas 9-B";
   const siswaKelas = dataSiswa.filter((s) => s.kelas === assignedClass);
 
   const hadirCount = dataAbsensi.filter(
@@ -618,7 +618,7 @@ function renderGuruDashboard() {
 }
 
 function renderGuruRekap() {
-  const assignedClass = currentUser.kelas || "Kelas 8-B";
+  const assignedClass = currentUser.kelas || "Kelas 9-B";
   const classLogs = dataAbsensi.filter((a) => a.kelas === assignedClass);
 
   const tbody = document.getElementById("table-guru-rekap-body");
