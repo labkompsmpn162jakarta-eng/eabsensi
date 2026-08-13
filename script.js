@@ -1,8 +1,9 @@
 // =========================================================
 // 1. ISI KONFIGURASI SUPABASE DI BARIS PALING ATAS
 // =========================================================
-const SUPABASE_URL = "https://YOUR_PROJECT_ID.supabase.co"; // Tempel Project URL Anda di sini
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."; // Tempel anon public Key Anda di sini
+const SUPABASE_URL = "https://mrkgfefgeiyduoxiswpx.supabase.co"; // Tempel Project URL Anda di sini
+const SUPABASE_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ya2dmZWZnZWl5ZHVveGlzd3B4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1NzUzMTYsImV4cCI6MjEwMjE1MTMxNn0.3D4stEqhR505d0q0hGGn3olmd1m5NZB3E-D65xakCO0"; // Tempel anon public Key Anda di sini
 const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // State Aplikasi
