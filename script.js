@@ -1,88 +1,50 @@
-// Default Mock State
+// =========================================================
+// 1. ISI KONFIGURASI SUPABASE DI BARIS PALING ATAS
+// =========================================================
+const SUPABASE_URL = "https://YOUR_PROJECT_ID.supabase.co"; // Tempel Project URL Anda di sini
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."; // Tempel anon public Key Anda di sini
+const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// State Aplikasi
 let currentRole = "admin";
 let currentUser = null;
 
-let dataGuru = [
-  {
-    nama: "Budi Santoso, M.Pd.",
-    nip: "197805122005011002",
-    kelas: "Kelas 9-B",
-  },
-  { nama: "Siti Rahma, S.Si.", nip: "198503202010012005", kelas: "Kelas 9-C" },
-];
-
-let dataSiswa = [
-  { nama: "Andi Pratama", nisn: "0058912341", kelas: "Kelas 9-B" },
-  { nama: "Siti Nurhaliza", nisn: "0061239872", kelas: "Kelas 9-B" },
-  { nama: "Rizky Ramadhan", nisn: "0073216549", kelas: "Kelas 9-A" },
-];
-
-let dataAbsensi = [
-  {
-    waktu: "2026-08-12 06:45:10",
-    nisn: "0058912341",
-    nama: "Andi Pratama",
-    kelas: "Kelas 9-B",
-    status: "Hadir",
-  },
-  {
-    waktu: "2026-08-11 06:50:12",
-    nisn: "0058912341",
-    nama: "Andi Pratama",
-    kelas: "Kelas 9-B",
-    status: "Hadir",
-  },
-  {
-    waktu: "2026-08-10 07:05:00",
-    nisn: "0058912341",
-    nama: "Andi Pratama",
-    kelas: "Kelas 9-B",
-    status: "Izin",
-  },
-  {
-    waktu: "2026-08-12 07:01:22",
-    nisn: "0061239872",
-    nama: "Siti Nurhaliza",
-    kelas: "Kelas 9-B",
-    status: "Izin",
-  },
-];
+let dataGuru = [];
+let dataSiswa = [];
+let dataAbsensi = [];
 
 let html5QrAdmin = null;
 let html5QrGuru = null;
 let adminFacingMode = "environment"; // default kamera belakang
 let guruFacingMode = "environment";
 
-// Init App
-window.onload = () => {
-  if (localStorage.getItem("absensi_guru")) {
-    dataGuru = JSON.parse(localStorage.getItem("absensi_guru"));
-  }
-  if (localStorage.getItem("absensi_siswa")) {
-    dataSiswa = JSON.parse(localStorage.getItem("absensi_siswa"));
-  }
-  if (localStorage.getItem("absensi_rekap")) {
-    dataAbsensi = JSON.parse(localStorage.getItem("absensi_rekap"));
-  }
-
-  // Otomatis mengonversi data lama jika masih tersimpan kelas 8 di localStorage
-  dataGuru.forEach((g) => {
-    if (g.kelas && g.kelas.includes("8")) g.kelas = g.kelas.replace("8", "9");
-  });
-  dataSiswa.forEach((s) => {
-    if (s.kelas && s.kelas.includes("8")) s.kelas = s.kelas.replace("8", "9");
-  });
-  dataAbsensi.forEach((a) => {
-    if (a.kelas && a.kelas.includes("8")) a.kelas = a.kelas.replace("8", "9");
-  });
-
-  saveDataToStorage();
+// Init App - Ambil data dari Supabase saat halaman dimuat
+window.onload = async () => {
+  await loadDataFromSupabase();
 };
 
-function saveDataToStorage() {
-  localStorage.setItem("absensi_guru", JSON.stringify(dataGuru));
-  localStorage.setItem("absensi_siswa", JSON.stringify(dataSiswa));
-  localStorage.setItem("absensi_rekap", JSON.stringify(dataAbsensi));
+// Fungsi Ambil Data dari Database Supabase
+async function loadDataFromSupabase() {
+  try {
+    const { data: guru, error: errGuru } = await _supabase
+      .from("data_guru")
+      .select("*");
+    const { data: siswa, error: errSiswa } = await _supabase
+      .from("data_siswa")
+      .select("*");
+    const { data: absensi, error: errAbsensi } = await _supabase
+      .from("data_absensi")
+      .select("*")
+      .order("waktu", { ascending: false });
+
+    if (guru) dataGuru = guru;
+    if (siswa) dataSiswa = siswa;
+    if (absensi) dataAbsensi = absensi;
+
+    console.log("Data Supabase berhasil dimuat");
+  } catch (error) {
+    console.error("Gagal memuat data dari Supabase:", error);
+  }
 }
 
 // Login Role Selector Logic
@@ -342,7 +304,7 @@ function renderGuruTable() {
             <td class="p-4 font-mono">${g.nip}</td>
             <td class="p-4"><span class="px-2.5 py-1 bg-indigo-50 text-indigo-700 font-semibold rounded-lg text-[11px]">${g.kelas}</span></td>
             <td class="p-4 text-center">
-                <button onclick="deleteGuru(${idx})" class="text-rose-500 hover:text-rose-700 text-xs"><i class="fa-solid fa-trash"></i></button>
+                <button onclick="deleteGuru('${g.nip}')" class="text-rose-500 hover:text-rose-700 text-xs"><i class="fa-solid fa-trash"></i></button>
             </td>
         </tr>
     `,
@@ -350,22 +312,36 @@ function renderGuruTable() {
     .join("");
 }
 
-function addGuru(e) {
+// Tambah / Update Guru ke Supabase
+async function addGuru(e) {
   e.preventDefault();
   const nama = document.getElementById("guru-nama").value;
   const nip = document.getElementById("guru-nip").value;
   const kelas = document.getElementById("guru-kelas").value;
 
-  dataGuru.push({ nama, nip, kelas });
-  saveDataToStorage();
-  renderGuruTable();
-  document.getElementById("form-guru").reset();
+  const { error } = await _supabase
+    .from("data_guru")
+    .upsert([{ nama, nip, kelas }], { onConflict: "nip" });
+
+  if (error) {
+    alert("Gagal menyimpan guru: " + error.message);
+  } else {
+    await loadDataFromSupabase();
+    renderGuruTable();
+    document.getElementById("form-guru").reset();
+  }
 }
 
-function deleteGuru(idx) {
-  dataGuru.splice(idx, 1);
-  saveDataToStorage();
-  renderGuruTable();
+// Hapus Guru dari Supabase
+async function deleteGuru(nip) {
+  const { error } = await _supabase.from("data_guru").delete().eq("nip", nip);
+
+  if (error) {
+    alert("Gagal menghapus guru: " + error.message);
+  } else {
+    await loadDataFromSupabase();
+    renderGuruTable();
+  }
 }
 
 function renderSiswaCards() {
@@ -386,7 +362,7 @@ function renderSiswaCards() {
                 <p class="text-xs text-slate-500">NISN: ${s.nisn} | ${s.kelas}</p>
             </div>
             <div id="qrcode-admin-${idx}" class="p-2 bg-slate-50 border rounded-xl"></div>
-            <button onclick="deleteSiswa(${idx})" class="no-print text-xs text-rose-500 hover:text-rose-700 font-medium">Hapus Siswa</button>
+            <button onclick="deleteSiswa('${s.nisn}')" class="no-print text-xs text-rose-500 hover:text-rose-700 font-medium">Hapus Siswa</button>
         `;
     container.appendChild(card);
 
@@ -398,32 +374,40 @@ function renderSiswaCards() {
   });
 }
 
-function addSiswa(e) {
+// Tambah / Update Siswa ke Supabase
+async function addSiswa(e) {
   e.preventDefault();
   const nama = document.getElementById("siswa-nama").value;
   const nisn = document.getElementById("siswa-nisn").value;
   const kelas = document.getElementById("siswa-kelas").value;
 
-  const existingIndex = dataSiswa.findIndex((s) => s.nisn === nisn);
-  if (existingIndex !== -1) {
-    dataSiswa[existingIndex] = { nama, nisn, kelas };
+  const { error } = await _supabase
+    .from("data_siswa")
+    .upsert([{ nama, nisn, kelas }], { onConflict: "nisn" });
+
+  if (error) {
+    alert("Gagal menyimpan siswa: " + error.message);
   } else {
-    dataSiswa.push({ nama, nisn, kelas });
+    if (currentUser && currentUser.nisn === nisn) currentUser.kelas = kelas;
+    await loadDataFromSupabase();
+    renderSiswaCards();
+    document.getElementById("form-siswa").reset();
   }
-
-  if (currentUser && currentUser.nisn === nisn) {
-    currentUser.kelas = kelas;
-  }
-
-  saveDataToStorage();
-  renderSiswaCards();
-  document.getElementById("form-siswa").reset();
 }
 
-function deleteSiswa(idx) {
-  dataSiswa.splice(idx, 1);
-  saveDataToStorage();
-  renderSiswaCards();
+// Hapus Siswa dari Supabase
+async function deleteSiswa(nisn) {
+  const { error } = await _supabase
+    .from("data_siswa")
+    .delete()
+    .eq("nisn", nisn);
+
+  if (error) {
+    alert("Gagal menghapus siswa: " + error.message);
+  } else {
+    await loadDataFromSupabase();
+    renderSiswaCards();
+  }
 }
 
 function renderRekapAdmin() {
@@ -461,7 +445,8 @@ function onScanSuccess(decodedText) {
   }
 }
 
-function recordAttendance(siswa) {
+// Simpan Presensi ke Supabase
+async function recordAttendance(siswa, status = "Hadir") {
   const now = new Date();
   const timeStr =
     now.getFullYear() +
@@ -474,25 +459,31 @@ function recordAttendance(siswa) {
     ":" +
     String(now.getMinutes()).padStart(2, "0");
 
-  dataAbsensi.unshift({
-    waktu: timeStr,
-    nisn: siswa.nisn,
-    nama: siswa.nama,
-    kelas: siswa.kelas,
-    status: "Hadir",
-  });
+  const { error } = await _supabase.from("data_absensi").insert([
+    {
+      waktu: timeStr,
+      nisn: siswa.nisn,
+      nama: siswa.nama,
+      kelas: siswa.kelas,
+      status: status,
+    },
+  ]);
 
-  saveDataToStorage();
+  if (!error) {
+    await loadDataFromSupabase();
 
-  const emptyElem = document.getElementById("admin-scan-empty");
-  const resElem = document.getElementById("admin-scan-result");
-  if (emptyElem && resElem) {
-    emptyElem.classList.add("hidden");
-    resElem.classList.remove("hidden");
-    document.getElementById("res-admin-nama").innerText = siswa.nama;
-    document.getElementById("res-admin-nisn").innerText = siswa.nisn;
-    document.getElementById("res-admin-kelas").innerText = siswa.kelas;
-    document.getElementById("res-admin-waktu").innerText = timeStr;
+    const emptyElem = document.getElementById("admin-scan-empty");
+    const resElem = document.getElementById("admin-scan-result");
+    if (emptyElem && resElem) {
+      emptyElem.classList.add("hidden");
+      resElem.classList.remove("hidden");
+      document.getElementById("res-admin-nama").innerText = siswa.nama;
+      document.getElementById("res-admin-nisn").innerText = siswa.nisn;
+      document.getElementById("res-admin-kelas").innerText = siswa.kelas;
+      document.getElementById("res-admin-waktu").innerText = timeStr;
+    }
+  } else {
+    console.error("Gagal mencatat absensi:", error.message);
   }
 }
 
@@ -665,40 +656,10 @@ function renderGuruDashboard() {
     .join("");
 }
 
-function updateStatusSiswaByGuru(nisn, nama, kelas, newStatus) {
+async function updateStatusSiswaByGuru(nisn, nama, kelas, newStatus) {
   if (!newStatus) return;
 
-  const now = new Date();
-  const todayStr =
-    now.getFullYear() +
-    "-" +
-    String(now.getMonth() + 1).padStart(2, "0") +
-    "-" +
-    String(now.getDate()).padStart(2, "0");
-  const timeStr =
-    todayStr +
-    " " +
-    String(now.getHours()).padStart(2, "0") +
-    ":" +
-    String(now.getMinutes()).padStart(2, "0");
-
-  const existingIndex = dataAbsensi.findIndex(
-    (a) => a.nisn === nisn && a.waktu.startsWith(todayStr),
-  );
-
-  if (existingIndex !== -1) {
-    dataAbsensi[existingIndex].status = newStatus;
-  } else {
-    dataAbsensi.unshift({
-      waktu: timeStr,
-      nisn: nisn,
-      nama: nama,
-      kelas: kelas,
-      status: newStatus,
-    });
-  }
-
-  saveDataToStorage();
+  await recordAttendance({ nisn, nama, kelas }, newStatus);
   renderGuruDashboard();
   renderGuruRekap();
 }

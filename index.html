@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
@@ -17,6 +17,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <!-- HTML5-QRCode (Scanner) -->
     <script src="https://unpkg.com/html5-qrcode"></script>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   </head>
   <body
     class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col"
@@ -746,7 +748,8 @@
                     Data Siswa & Kartu QR Code
                   </h2>
                   <p class="text-xs text-slate-500 mt-1">
-                    Kelola data siswa, generate otomatis QR Code, dan cetak kartu pelajar.
+                    Kelola data siswa, generate otomatis QR Code, dan cetak
+                    kartu pelajar.
                   </p>
                 </div>
                 <button
@@ -847,7 +850,8 @@
                     Rekapitulasi Absensi Seluruh Siswa
                   </h2>
                   <p class="text-xs text-slate-500 mt-1">
-                    Laporan lengkap kehadiran harian dengan fitur pencarian dan filter.
+                    Laporan lengkap kehadiran harian dengan fitur pencarian dan
+                    filter.
                   </p>
                 </div>
                 <div class="flex items-center space-x-2">
@@ -905,7 +909,9 @@
                 </h2>
                 <p class="text-xs text-slate-500 mt-1">
                   Pengelolaan data absensi untuk
-                  <span id="guru-assigned-class" class="font-bold text-indigo-600"
+                  <span
+                    id="guru-assigned-class"
+                    class="font-bold text-indigo-600"
                     >Kelas 9-B</span
                   >.
                 </p>
@@ -916,9 +922,7 @@
                 <div
                   class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center space-x-4"
                 >
-                  <div
-                    class="p-3 bg-emerald-100 text-emerald-600 rounded-xl"
-                  >
+                  <div class="p-3 bg-emerald-100 text-emerald-600 rounded-xl">
                     <i class="fa-solid fa-user-check text-2xl"></i>
                   </div>
                   <div>
@@ -989,7 +993,9 @@
                         <th class="p-4">NISN</th>
                         <th class="p-4">Nama Siswa</th>
                         <th class="p-4">Kelas</th>
-                        <th class="p-4 text-center">Status Presensi Hari Ini</th>
+                        <th class="p-4 text-center">
+                          Status Presensi Hari Ini
+                        </th>
                         <th class="p-4 text-center">Aksi / Edit</th>
                       </tr>
                     </thead>
@@ -1014,7 +1020,8 @@
                     Scanner QR Code Kelas
                   </h2>
                   <p class="text-xs text-slate-500 mt-1">
-                    Gunakan kamera untuk memindai kartu presensi siswa kelas Anda.
+                    Gunakan kamera untuk memindai kartu presensi siswa kelas
+                    Anda.
                   </p>
                 </div>
                 <!-- Switch Camera Control Guru -->
@@ -1094,7 +1101,8 @@
                   Kartu Digital QR Code
                 </h2>
                 <p class="text-xs text-slate-500 mt-1">
-                  Tunjukkan QR Code ini kepada petugas / guru untuk mencatat presensi.
+                  Tunjukkan QR Code ini kepada petugas / guru untuk mencatat
+                  presensi.
                 </p>
               </div>
 
@@ -1131,7 +1139,9 @@
                     </h3>
                     <p class="text-xs text-slate-500">
                       NISN:
-                      <span id="siswa-card-nisn" class="font-semibold text-slate-700"
+                      <span
+                        id="siswa-card-nisn"
+                        class="font-semibold text-slate-700"
                         >-</span
                       >
                       |
@@ -1200,7 +1210,8 @@
                   Rekapitulasi Absensi Saya
                 </h2>
                 <p class="text-xs text-slate-500 mt-1">
-                  Laporan kumulatif statistik dan persentase kehadiran Anda selama semester ini.
+                  Laporan kumulatif statistik dan persentase kehadiran Anda
+                  selama semester ini.
                 </p>
               </div>
 
@@ -1283,7 +1294,7 @@
                   <div
                     id="siswa-progress-bar"
                     class="bg-emerald-500 h-full rounded-full transition-all duration-500"
-                    style="width: 100%;"
+                    style="width: 100%"
                   ></div>
                 </div>
                 <p class="text-[11px] text-slate-400 italic">
