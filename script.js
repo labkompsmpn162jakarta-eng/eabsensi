@@ -769,23 +769,51 @@ function renderSiswaRekap() {
 }
 
 function downloadOrPrintSelfCard() {
-  const printableArea = document.getElementById("printable-area");
-  if (!printableArea) {
+  const cardElement = document.querySelector("#siswa-tab-kartu .max-w-sm");
+
+  if (!cardElement) {
     window.print();
     return;
   }
 
-  const originalContent = printableArea.innerHTML;
-  const cardElement = document.querySelector("#siswa-tab-kartu .max-w-sm");
+  // Buat kontainer khusus cetak sementara
+  const printContainer = document.createElement("div");
+  printContainer.id = "temp-print-area";
+  printContainer.className = "flex justify-center items-center p-8";
+  printContainer.innerHTML = cardElement.outerHTML;
 
-  if (cardElement) {
-    printableArea.innerHTML = `<div class="flex justify-center p-4">${cardElement.outerHTML}</div>`;
-    window.print();
-    setTimeout(() => {
-      printableArea.innerHTML = originalContent;
-      renderSiswaCards();
-    }, 500);
-  } else {
-    window.print();
-  }
+  // Sembunyikan elemen utama dan tampilkan kontainer sementara
+  document.body.appendChild(printContainer);
+
+  // Buat style sementara agar hanya temp-print-area yang tampil saat dicetak
+  const style = document.createElement("style");
+  style.id = "temp-print-style";
+  style.innerHTML = `
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #temp-print-area, #temp-print-area * {
+        visibility: visible !important;
+      }
+      #temp-print-area {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        display: flex !important;
+        justify-content: center !important;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+
+  // Jalankan perintah cetak
+  window.print();
+
+  // Hapus elemen dan style sementara setelah dialog cetak ditutup
+  setTimeout(() => {
+    printContainer.remove();
+    style.remove();
+  }, 500);
 }
