@@ -140,7 +140,10 @@ function handleLogin(e) {
 
   if (role === "admin") {
     if (val1.toLowerCase() === "admin" && val2 === "12345") {
-      currentUser = { nama: "Administrator", sub: "admin@smpn162.sch.id" };
+      currentUser = {
+        nama: "Administrator",
+        sub: "ismawan.193@guru.smp.belajar.id",
+      };
     } else {
       alert("Username/Password Admin salah! (Gunakan: admin / 12345)");
       return;
