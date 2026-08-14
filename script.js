@@ -1,9 +1,9 @@
 // =========================================================
-// 1. ISI KONFIGURASI SUPABASE DI BARIS PALING ATAS
+// 1. KONFIGURASI SUPABASE
 // =========================================================
-const SUPABASE_URL = "https://mrkgfefgeiyduoxiswpx.supabase.co"; // Tempel Project URL Anda di sini
+const SUPABASE_URL = "https://mrkgfefgeiyduoxiswpx.supabase.co";
 const SUPABASE_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ya2dmZWZnZWl5ZHVveGlzd3B4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1NzUzMTYsImV4cCI6MjEwMjE1MTMxNn0.3D4stEqhR505d0q0hGGn3olmd1m5NZB3E-D65xakCO0"; // Tempel anon public Key Anda di sini
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ya2dmZWZnZWl5ZHVveGlzd3B4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1NzUzMTYsImV4cCI6MjEwMjE1MTMxNn0.3D4stEqhR505d0q0hGGn3olmd1m5NZB3E-D65xakCO0";
 const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // State Aplikasi
@@ -632,7 +632,7 @@ function renderGuruDashboard() {
         badgeClass = "bg-rose-100 text-rose-800";
 
       return `
-            <tr class="hover:bg-slate-50">
+            <tr class="hover:bg-slate-50" data-nisn="${s.nisn}" data-nama="${s.nama}" data-kelas="${s.kelas}">
                 <td class="p-4 font-mono">${s.nisn}</td>
                 <td class="p-4 font-semibold text-slate-900">${s.nama}</td>
                 <td class="p-4">${s.kelas}</td>
@@ -642,19 +642,45 @@ function renderGuruDashboard() {
                     </span>
                 </td>
                 <td class="p-4 text-center">
-                    <select onchange="updateStatusSiswaByGuru('${s.nisn}', '${s.nama}', '${s.kelas}', this.value)" 
-                            class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm cursor-pointer">
-                        <option value="" disabled selected>Ubah Status...</option>
-                        <option value="Hadir" ${currentStatus === "Hadir" ? "disabled" : ""}>Hadir</option>
-                        <option value="Izin" ${currentStatus === "Izin" ? "disabled" : ""}>Izin</option>
-                        <option value="Sakit" ${currentStatus === "Sakit" ? "disabled" : ""}>Sakit</option>
-                        <option value="Alpa" ${currentStatus === "Alpa" ? "disabled" : ""}>Alpa</option>
+                    <select class="guru-status-select px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm cursor-pointer">
+                        <option value="" selected>Tetap (${currentStatus})</option>
+                        <option value="Hadir">Hadir</option>
+                        <option value="Izin">Izin</option>
+                        <option value="Sakit">Sakit</option>
+                        <option value="Alpa">Alpa</option>
                     </select>
                 </td>
             </tr>
         `;
     })
     .join("");
+}
+
+// Simpan Massal Perubahan Status oleh Guru
+async function saveAllStatusGuru() {
+  const rows = document.querySelectorAll("#table-guru-siswa-body tr");
+  let updatedCount = 0;
+
+  for (const row of rows) {
+    const nisn = row.getAttribute("data-nisn");
+    const nama = row.getAttribute("data-nama");
+    const kelas = row.getAttribute("data-kelas");
+    const selectElem = row.querySelector(".guru-status-select");
+    const newStatus = selectElem ? selectElem.value : "";
+
+    if (newStatus && newStatus !== "") {
+      await recordAttendance({ nisn, nama, kelas }, newStatus);
+      updatedCount++;
+    }
+  }
+
+  if (updatedCount > 0) {
+    alert(`Berhasil menyimpan status presensi untuk ${updatedCount} siswa!`);
+    renderGuruDashboard();
+    renderGuruRekap();
+  } else {
+    alert("Tidak ada perubahan status yang dipilih.");
+  }
 }
 
 async function updateStatusSiswaByGuru(nisn, nama, kelas, newStatus) {
@@ -782,10 +808,8 @@ function downloadOrPrintSelfCard() {
   printContainer.className = "flex justify-center items-center p-8";
   printContainer.innerHTML = cardElement.outerHTML;
 
-  // Sembunyikan elemen utama dan tampilkan kontainer sementara
   document.body.appendChild(printContainer);
 
-  // Buat style sementara agar hanya temp-print-area yang tampil saat dicetak
   const style = document.createElement("style");
   style.id = "temp-print-style";
   style.innerHTML = `
@@ -808,10 +832,8 @@ function downloadOrPrintSelfCard() {
   `;
   document.head.appendChild(style);
 
-  // Jalankan perintah cetak
   window.print();
 
-  // Hapus elemen dan style sementara setelah dialog cetak ditutup
   setTimeout(() => {
     printContainer.remove();
     style.remove();
