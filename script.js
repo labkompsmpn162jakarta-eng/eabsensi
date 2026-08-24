@@ -23,9 +23,25 @@ let guruFacingMode = "environment";
 let lastScannedNISN = null;
 let lastScannedTime = null;
 
-// Init App
+// Init App - Cek Sesi Login di LocalStorage saat Halaman Dimuat
 window.onload = async () => {
   await loadDataFromSupabase();
+
+  // Memeriksa apakah ada sesi login yang tersimpan sebelumnya
+  const savedSession = localStorage.getItem("smp162_session");
+  if (savedSession) {
+    try {
+      const sessionData = JSON.parse(savedSession);
+      currentRole = sessionData.role;
+      currentUser = sessionData.user;
+      
+      // Pulihkan tampilan dashboard sesuai role yang tersimpan
+      restoreUIAfterRefresh(currentRole, currentUser);
+    } catch (e) {
+      console.error("Gagal memulihkan sesi login:", e);
+      localStorage.removeItem("smp162_session");
+    }
+  }
 };
 
 async function loadDataFromSupabase() {
@@ -47,8 +63,158 @@ async function loadDataFromSupabase() {
   }
 }
 
-// ... (Fungsi Login dan UI lainnya tetap sama seperti sebelumnya) ...
-// Saya melompati bagian UI untuk fokus ke logika Scanner & Absensi
+// Login Role Selector Logic
+function setLoginRole(role) {
+  document.querySelectorAll(".role-btn").forEach((btn) => {
+    btn.classList.remove("bg-white", "text-indigo-600", "shadow-sm");
+    btn.classList.add("text-slate-500");
+  });
+
+  const activeBtn = document.getElementById(`role-btn-${role}`);
+  if (activeBtn) {
+    activeBtn.classList.add("bg-white", "text-indigo-600", "shadow-sm");
+    activeBtn.classList.remove("text-slate-500");
+  }
+
+  document.getElementById("login-role").value = role;
+
+  const label1 = document.getElementById("label-field1");
+  const label2 = document.getElementById("label-field2");
+  const input1 = document.getElementById("login-field1");
+  const input2 = document.getElementById("login-field2");
+  const icon2 = document.getElementById("icon-field2");
+
+  if (role === "admin") {
+    label1.innerText = "Username Admin";
+    input1.placeholder = "Masukkan Username";
+    label2.innerText = "Password";
+    input2.placeholder = "••••••••";
+    input2.type = "password";
+    icon2.innerHTML = '<i class="fa-solid fa-lock text-sm"></i>';
+  } else if (role === "guru") {
+    label1.innerText = "Nama Lengkap Guru";
+    input1.placeholder = "cth: Budi Santoso";
+    label2.innerText = "NIP Guru";
+    input2.placeholder = "cth: 197805122005011002";
+    input2.type = "text";
+    icon2.innerHTML = '<i class="fa-solid fa-id-card text-sm"></i>';
+  } else if (role === "siswa") {
+    label1.innerText = "Nama Lengkap Siswa";
+    input1.placeholder = "cth: Andi Pratama";
+    label2.innerText = "NISN Siswa";
+    input2.placeholder = "cth: 0058912341";
+    input2.type = "text";
+    icon2.innerHTML = '<i class="fa-solid fa-id-card text-sm"></i>';
+  }
+}
+
+function handleLogin(e) {
+  if (e) e.preventDefault();
+  const role = document.getElementById("login-role").value;
+  const val1 = document.getElementById("login-field1").value.trim();
+  const val2 = document.getElementById("login-field2").value.trim();
+
+  currentRole = role;
+
+  if (role === "admin") {
+    if (val1.toLowerCase() === "admin" && val2 === "12345") {
+      currentUser = {
+        nama: "Administrator",
+        sub: "rismawan.193@guru.smp.belajar.id",
+      };
+    } else {
+      alert("Username/Password Admin salah! (Gunakan: admin / 12345)");
+      return;
+    }
+  } else if (role === "guru") {
+    const matchedGuru = dataGuru.find(
+      (g) =>
+        g.nama.toLowerCase().includes(val1.toLowerCase()) && g.nip === val2,
+    );
+    if (matchedGuru) {
+      currentUser = {
+        nama: matchedGuru.nama,
+        sub: matchedGuru.nip,
+        kelas: matchedGuru.kelas,
+      };
+    } else {
+      alert("Nama atau NIP Guru tidak cocok dengan database!");
+      return;
+    }
+  } else if (role === "siswa") {
+    const matchedSiswa = dataSiswa.find(
+      (s) =>
+        s.nama.toLowerCase().includes(val1.toLowerCase()) && s.nisn === val2,
+    );
+    if (matchedSiswa) {
+      currentUser = {
+        nama: matchedSiswa.nama,
+        nisn: matchedSiswa.nisn,
+        kelas: matchedSiswa.kelas,
+      };
+    } else {
+      alert("Nama atau NISN Siswa tidak cocok dengan database!");
+      return;
+    }
+  }
+
+  // Simpan Sesi Login ke LocalStorage
+  localStorage.setItem(
+    "smp162_session",
+    JSON.stringify({ role: currentRole, user: currentUser })
+  );
+
+  restoreUIAfterRefresh(currentRole, currentUser);
+}
+
+// Fungsi Mengembalikan Tampilan UI saat Refresh Berhasil
+function restoreUIAfterRefresh(role, user) {
+  document.getElementById("page-login").classList.add("hidden");
+  document.getElementById("page-dashboard").classList.remove("hidden");
+
+  document.getElementById("nav-admin").classList.add("hidden");
+  document.getElementById("nav-guru").classList.add("hidden");
+  document.getElementById("nav-siswa").classList.add("hidden");
+
+  document.getElementById("view-admin").classList.add("hidden");
+  document.getElementById("view-guru").classList.add("hidden");
+  document.getElementById("view-siswa").classList.add("hidden");
+
+  if (role === "admin") {
+    document.getElementById("user-role-badge").innerText = "ADMINISTRATOR";
+    document.getElementById("nav-admin").classList.remove("hidden");
+    document.getElementById("view-admin").classList.remove("hidden");
+    switchTabAdmin("dashboard");
+  } else if (role === "guru") {
+    document.getElementById("user-role-badge").innerText =
+      `GURU / ${user.kelas}`;
+    document.getElementById("guru-assigned-class").innerText =
+      user.kelas;
+    document.getElementById("nav-guru").classList.remove("hidden");
+    document.getElementById("view-guru").classList.remove("hidden");
+    switchTabGuru("dashboard");
+  } else if (role === "siswa") {
+    document.getElementById("user-role-badge").innerText =
+      `SISWA / ${user.kelas}`;
+    document.getElementById("nav-siswa").classList.remove("hidden");
+    document.getElementById("view-siswa").classList.remove("hidden");
+    switchTabSiswa("kartu");
+  }
+
+  document.getElementById("user-display-name").innerText = user.nama;
+  document.getElementById("user-sub-text").innerText =
+    user.sub || user.nisn;
+}
+
+function logout() {
+  stopScanners();
+  // Hapus Sesi dari LocalStorage saat Logout
+  localStorage.removeItem("smp162_session");
+
+  document.getElementById("page-dashboard").classList.add("hidden");
+  document.getElementById("page-login").classList.remove("hidden");
+  document.getElementById("form-login").reset();
+}
 
 function onScanSuccess(decodedText) {
   try {
@@ -91,18 +257,9 @@ async function recordAttendance(siswa, status = "Hadir") {
   );
 
   if (existingRecord) {
-      // Jika siswa sudah ada datanya hari ini, berikan peringatan atau perbarui status saja (jangan Insert baru)
+      // Jika siswa sudah ada datanya hari ini, berikan peringatan
       console.log(`Siswa ${siswa.nama} sudah melakukan presensi hari ini.`);
       alert(`Siswa ${siswa.nama} sudah tercatat absen hari ini!`);
-      
-      // Opsional: Jika ingin melakukan UPDATE status (misal dari Hadir -> Pulang, atau Izin -> Hadir)
-      /* 
-      const { error: updateErr } = await _supabase
-        .from("data_absensi")
-        .update({ status: status })
-        .eq('nisn', siswa.nisn)
-        .like('waktu', `${todayStr}%`); 
-      */
       return; 
   }
 
