@@ -208,12 +208,157 @@ function restoreUIAfterRefresh(role, user) {
 
 function logout() {
   stopScanners();
-  // Hapus Sesi dari LocalStorage saat Logout
   localStorage.removeItem("smp162_session");
 
   document.getElementById("page-dashboard").classList.add("hidden");
   document.getElementById("page-login").classList.remove("hidden");
   document.getElementById("form-login").reset();
+}
+
+function stopScanners() {
+  if (html5QrAdmin && html5QrAdmin.isScanning) {
+    html5QrAdmin.stop().catch((err) => console.log(err));
+  }
+  if (html5QrGuru && html5QrGuru.isScanning) {
+    html5QrGuru.stop().catch((err) => console.log(err));
+  }
+}
+
+// ================= TAB NAVIGATION FIX (ADMIN & GURU) =================
+function switchTabAdmin(tabId) {
+  stopScanners();
+  document.querySelectorAll(".admin-tab").forEach((el) => el.classList.add("hidden"));
+  document.querySelectorAll(".nav-admin-btn").forEach((el) => {
+    el.classList.remove("bg-indigo-600", "text-white");
+    el.classList.add("text-slate-400");
+  });
+
+  const targetTab = document.getElementById(`admin-tab-${tabId}`);
+  if (targetTab) targetTab.classList.remove("hidden");
+
+  const btn = document.getElementById(`btn-admin-${tabId}`);
+  if (btn) {
+    btn.classList.add("bg-indigo-600", "text-white");
+    btn.classList.remove("text-slate-400");
+  }
+
+  if (tabId === "dashboard") renderAdminDashboard();
+  if (tabId === "guru") renderGuruTable();
+  if (tabId === "siswa") renderSiswaCards();
+  if (tabId === "rekap") renderRekapAdmin();
+  if (tabId === "scanner") {
+    setTimeout(() => {
+      startAdminCamera(adminFacingMode);
+    }, 250);
+  }
+}
+
+function switchTabGuru(tabId) {
+  stopScanners();
+  document.querySelectorAll(".guru-tab").forEach((el) => el.classList.add("hidden"));
+  document.querySelectorAll(".nav-guru-btn").forEach((el) => {
+    el.classList.remove("bg-indigo-600", "text-white");
+    el.classList.add("text-slate-400");
+  });
+
+  const targetTab = document.getElementById(`guru-tab-${tabId}`);
+  if (targetTab) targetTab.classList.remove("hidden");
+
+  const btn = document.getElementById(`btn-guru-${tabId}`);
+  if (btn) {
+    btn.classList.add("bg-indigo-600", "text-white");
+    btn.classList.remove("text-slate-400");
+  }
+
+  if (tabId === "dashboard") renderGuruDashboard();
+  if (tabId === "rekap") renderGuruRekap();
+  if (tabId === "scanner") {
+    setTimeout(() => {
+      startGuruCamera(guruFacingMode);
+    }, 250);
+  }
+}
+
+function switchTabSiswa(tabId) {
+  stopScanners();
+  document.querySelectorAll(".siswa-tab").forEach((el) => el.classList.add("hidden"));
+  document.querySelectorAll(".nav-siswa-btn").forEach((el) => {
+    el.classList.remove("bg-indigo-600", "text-white");
+    el.classList.add("text-slate-400");
+  });
+
+  const targetTab = document.getElementById(`siswa-tab-${tabId}`);
+  if (targetTab) targetTab.classList.remove("hidden");
+
+  const btn = document.getElementById(`btn-siswa-${tabId}`);
+  if (btn) {
+    btn.classList.add("bg-indigo-600", "text-white");
+    btn.classList.remove("text-slate-400");
+  }
+
+  if (tabId === "kartu") renderSiswaCardView();
+  if (tabId === "riwayat") renderSiswaRiwayat();
+  if (tabId === "rekap") renderSiswaRekap();
+}
+
+// ================= CAMERA & SCANNER FUNCTIONS =================
+function startAdminCamera(facingMode) {
+  if (!html5QrAdmin) {
+    html5QrAdmin = new Html5Qrcode("admin-qr-reader");
+  }
+  if (!html5QrAdmin.isScanning) {
+    html5QrAdmin
+      .start(
+        { facingMode: facingMode },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        onScanSuccess
+      )
+      .catch((err) => {
+        console.error("Gagal membuka kamera admin:", err);
+      });
+  }
+}
+
+function startGuruCamera(facingMode) {
+  if (!html5QrGuru) {
+    html5QrGuru = new Html5Qrcode("guru-qr-reader");
+  }
+  if (!html5QrGuru.isScanning) {
+    html5QrGuru
+      .start(
+        { facingMode: facingMode },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (text) => {
+          onScanSuccess(text);
+          alert("Presensi berhasil dicatat!");
+        }
+      )
+      .catch((err) => {
+        console.error("Gagal membuka kamera guru:", err);
+      });
+  }
+}
+
+function toggleAdminCameraMode(mode) {
+  adminFacingMode = mode;
+  if (html5QrAdmin && html5QrAdmin.isScanning) {
+    html5QrAdmin.stop().then(() => {
+      startAdminCamera(mode);
+    });
+  } else {
+    startAdminCamera(mode);
+  }
+}
+
+function toggleGuruCameraMode(mode) {
+  guruFacingMode = mode;
+  if (html5QrGuru && html5QrGuru.isScanning) {
+    html5QrGuru.stop().then(() => {
+      startGuruCamera(mode);
+    });
+  } else {
+    startGuruCamera(mode);
+  }
 }
 
 function onScanSuccess(decodedText) {
@@ -243,7 +388,6 @@ function onScanSuccess(decodedText) {
 async function recordAttendance(siswa, status = "Hadir") {
   const now = new Date();
   
-  // Format Tanggal (YYYY-MM-DD) untuk mengecek absensi hari ini
   const todayStr =
     now.getFullYear() +
     "-" +
@@ -251,19 +395,16 @@ async function recordAttendance(siswa, status = "Hadir") {
     "-" +
     String(now.getDate()).padStart(2, "0");
 
-  // Pengecekan apakah siswa sudah absen HARI INI
   const existingRecord = dataAbsensi.find(
     (a) => a.nisn === siswa.nisn && a.waktu.startsWith(todayStr)
   );
 
   if (existingRecord) {
-      // Jika siswa sudah ada datanya hari ini, berikan peringatan
       console.log(`Siswa ${siswa.nama} sudah melakukan presensi hari ini.`);
       alert(`Siswa ${siswa.nama} sudah tercatat absen hari ini!`);
       return; 
   }
 
-  // Jika belum ada record hari ini, baru kita INSERT
   const timeStr =
     todayStr +
     " " +
@@ -282,7 +423,7 @@ async function recordAttendance(siswa, status = "Hadir") {
   ]);
 
   if (!error) {
-    await loadDataFromSupabase(); // Reload data ke lokal memori
+    await loadDataFromSupabase();
 
     const emptyElem = document.getElementById("admin-scan-empty");
     const resElem = document.getElementById("admin-scan-result");
