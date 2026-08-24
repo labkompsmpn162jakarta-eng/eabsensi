@@ -16,38 +16,23 @@ let dataAbsensi = [];
 
 let html5QrAdmin = null;
 let html5QrGuru = null;
-let adminFacingMode = "environment"; 
+let adminFacingMode = "environment"; // default kamera belakang
 let guruFacingMode = "environment";
 
-// Variabel untuk mencegah scan dobel berdekatan (Cooldown lokal)
-let lastScannedNISN = null;
-let lastScannedTime = null;
-
-// Init App - Cek Sesi Login di LocalStorage saat Halaman Dimuat
+// Init App - Ambil data dari Supabase saat halaman dimuat
 window.onload = async () => {
   await loadDataFromSupabase();
-
-  // Memeriksa apakah ada sesi login yang tersimpan sebelumnya
-  const savedSession = localStorage.getItem("smp162_session");
-  if (savedSession) {
-    try {
-      const sessionData = JSON.parse(savedSession);
-      currentRole = sessionData.role;
-      currentUser = sessionData.user;
-      
-      // Pulihkan tampilan dashboard sesuai role yang tersimpan
-      restoreUIAfterRefresh(currentRole, currentUser);
-    } catch (e) {
-      console.error("Gagal memulihkan sesi login:", e);
-      localStorage.removeItem("smp162_session");
-    }
-  }
 };
 
+// Fungsi Ambil Data dari Database Supabase
 async function loadDataFromSupabase() {
   try {
-    const { data: guru, error: errGuru } = await _supabase.from("data_guru").select("*");
-    const { data: siswa, error: errSiswa } = await _supabase.from("data_siswa").select("*");
+    const { data: guru, error: errGuru } = await _supabase
+      .from("data_guru")
+      .select("*");
+    const { data: siswa, error: errSiswa } = await _supabase
+      .from("data_siswa")
+      .select("*");
     const { data: absensi, error: errAbsensi } = await _supabase
       .from("data_absensi")
       .select("*")
@@ -158,17 +143,6 @@ function handleLogin(e) {
     }
   }
 
-  // Simpan Sesi Login ke LocalStorage
-  localStorage.setItem(
-    "smp162_session",
-    JSON.stringify({ role: currentRole, user: currentUser })
-  );
-
-  restoreUIAfterRefresh(currentRole, currentUser);
-}
-
-// Fungsi Mengembalikan Tampilan UI saat Refresh Berhasil
-function restoreUIAfterRefresh(role, user) {
   document.getElementById("page-login").classList.add("hidden");
   document.getElementById("page-dashboard").classList.remove("hidden");
 
@@ -187,32 +161,23 @@ function restoreUIAfterRefresh(role, user) {
     switchTabAdmin("dashboard");
   } else if (role === "guru") {
     document.getElementById("user-role-badge").innerText =
-      `GURU / ${user.kelas}`;
+      `GURU / ${currentUser.kelas}`;
     document.getElementById("guru-assigned-class").innerText =
-      user.kelas;
+      currentUser.kelas;
     document.getElementById("nav-guru").classList.remove("hidden");
     document.getElementById("view-guru").classList.remove("hidden");
     switchTabGuru("dashboard");
   } else if (role === "siswa") {
     document.getElementById("user-role-badge").innerText =
-      `SISWA / ${user.kelas}`;
+      `SISWA / ${currentUser.kelas}`;
     document.getElementById("nav-siswa").classList.remove("hidden");
     document.getElementById("view-siswa").classList.remove("hidden");
     switchTabSiswa("kartu");
   }
 
-  document.getElementById("user-display-name").innerText = user.nama;
+  document.getElementById("user-display-name").innerText = currentUser.nama;
   document.getElementById("user-sub-text").innerText =
-    user.sub || user.nisn;
-}
-
-function logout() {
-  stopScanners();
-  localStorage.removeItem("smp162_session");
-
-  document.getElementById("page-dashboard").classList.add("hidden");
-  document.getElementById("page-login").classList.remove("hidden");
-  document.getElementById("form-login").reset();
+    currentUser.sub || currentUser.nisn;
 }
 
 function stopScanners() {
@@ -224,18 +189,25 @@ function stopScanners() {
   }
 }
 
-// ================= TAB NAVIGATION FIX (ADMIN & GURU) =================
+function logout() {
+  stopScanners();
+  document.getElementById("page-dashboard").classList.add("hidden");
+  document.getElementById("page-login").classList.remove("hidden");
+  document.getElementById("form-login").reset();
+}
+
+// ================= ADMIN FUNCTIONS =================
 function switchTabAdmin(tabId) {
   stopScanners();
-  document.querySelectorAll(".admin-tab").forEach((el) => el.classList.add("hidden"));
+  document
+    .querySelectorAll(".admin-tab")
+    .forEach((el) => el.classList.add("hidden"));
   document.querySelectorAll(".nav-admin-btn").forEach((el) => {
     el.classList.remove("bg-indigo-600", "text-white");
     el.classList.add("text-slate-400");
   });
 
-  const targetTab = document.getElementById(`admin-tab-${tabId}`);
-  if (targetTab) targetTab.classList.remove("hidden");
-
+  document.getElementById(`admin-tab-${tabId}`).classList.remove("hidden");
   const btn = document.getElementById(`btn-admin-${tabId}`);
   if (btn) {
     btn.classList.add("bg-indigo-600", "text-white");
@@ -246,167 +218,243 @@ function switchTabAdmin(tabId) {
   if (tabId === "guru") renderGuruTable();
   if (tabId === "siswa") renderSiswaCards();
   if (tabId === "rekap") renderRekapAdmin();
-  if (tabId === "scanner") {
-    setTimeout(() => {
-      startAdminCamera(adminFacingMode);
-    }, 250);
-  }
-}
-
-function switchTabGuru(tabId) {
-  stopScanners();
-  document.querySelectorAll(".guru-tab").forEach((el) => el.classList.add("hidden"));
-  document.querySelectorAll(".nav-guru-btn").forEach((el) => {
-    el.classList.remove("bg-indigo-600", "text-white");
-    el.classList.add("text-slate-400");
-  });
-
-  const targetTab = document.getElementById(`guru-tab-${tabId}`);
-  if (targetTab) targetTab.classList.remove("hidden");
-
-  const btn = document.getElementById(`btn-guru-${tabId}`);
-  if (btn) {
-    btn.classList.add("bg-indigo-600", "text-white");
-    btn.classList.remove("text-slate-400");
-  }
-
-  if (tabId === "dashboard") renderGuruDashboard();
-  if (tabId === "rekap") renderGuruRekap();
-  if (tabId === "scanner") {
-    setTimeout(() => {
-      startGuruCamera(guruFacingMode);
-    }, 250);
-  }
-}
-
-function switchTabSiswa(tabId) {
-  stopScanners();
-  document.querySelectorAll(".siswa-tab").forEach((el) => el.classList.add("hidden"));
-  document.querySelectorAll(".nav-siswa-btn").forEach((el) => {
-    el.classList.remove("bg-indigo-600", "text-white");
-    el.classList.add("text-slate-400");
-  });
-
-  const targetTab = document.getElementById(`siswa-tab-${tabId}`);
-  if (targetTab) targetTab.classList.remove("hidden");
-
-  const btn = document.getElementById(`btn-siswa-${tabId}`);
-  if (btn) {
-    btn.classList.add("bg-indigo-600", "text-white");
-    btn.classList.remove("text-slate-400");
-  }
-
-  if (tabId === "kartu") renderSiswaCardView();
-  if (tabId === "riwayat") renderSiswaRiwayat();
-  if (tabId === "rekap") renderSiswaRekap();
-}
-
-// ================= CAMERA & SCANNER FUNCTIONS =================
-function startAdminCamera(facingMode) {
-  if (!html5QrAdmin) {
-    html5QrAdmin = new Html5Qrcode("admin-qr-reader");
-  }
-  if (!html5QrAdmin.isScanning) {
-    html5QrAdmin
-      .start(
-        { facingMode: facingMode },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
-        onScanSuccess
-      )
-      .catch((err) => {
-        console.error("Gagal membuka kamera admin:", err);
-      });
-  }
-}
-
-function startGuruCamera(facingMode) {
-  if (!html5QrGuru) {
-    html5QrGuru = new Html5Qrcode("guru-qr-reader");
-  }
-  if (!html5QrGuru.isScanning) {
-    html5QrGuru
-      .start(
-        { facingMode: facingMode },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
-        (text) => {
-          onScanSuccess(text);
-          alert("Presensi berhasil dicatat!");
-        }
-      )
-      .catch((err) => {
-        console.error("Gagal membuka kamera guru:", err);
-      });
-  }
+  if (tabId === "scanner") startAdminCamera(adminFacingMode);
 }
 
 function toggleAdminCameraMode(mode) {
   adminFacingMode = mode;
-  if (html5QrAdmin && html5QrAdmin.isScanning) {
+  const btnBack = document.getElementById("btn-cam-back-admin");
+  const btnFront = document.getElementById("btn-cam-front-admin");
+
+  if (mode === "environment") {
+    btnBack.className =
+      "px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white transition flex items-center space-x-1";
+    btnFront.className =
+      "px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition flex items-center space-x-1";
+  } else {
+    btnFront.className =
+      "px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white transition flex items-center space-x-1";
+    btnBack.className =
+      "px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition flex items-center space-x-1";
+  }
+
+  startAdminCamera(mode);
+}
+
+function startAdminCamera(facingMode) {
+  if (!html5QrAdmin) {
+    html5QrAdmin = new Html5Qrcode("admin-qr-reader");
+  }
+  if (html5QrAdmin.isScanning) {
     html5QrAdmin.stop().then(() => {
-      startAdminCamera(mode);
+      html5QrAdmin.start(
+        { facingMode: facingMode },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        onScanSuccess,
+      );
     });
   } else {
-    startAdminCamera(mode);
+    html5QrAdmin
+      .start(
+        { facingMode: facingMode },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        onScanSuccess,
+      )
+      .catch((err) => {
+        console.error("Gagal membuka kamera:", err);
+      });
   }
 }
 
-function toggleGuruCameraMode(mode) {
-  guruFacingMode = mode;
-  if (html5QrGuru && html5QrGuru.isScanning) {
-    html5QrGuru.stop().then(() => {
-      startGuruCamera(mode);
-    });
+function renderAdminDashboard() {
+  document.getElementById("stat-total-siswa").innerText = dataSiswa.length;
+  document.getElementById("stat-total-guru").innerText = dataGuru.length;
+
+  const hadir = dataAbsensi.filter((a) => a.status === "Hadir").length;
+  const izin = dataAbsensi.filter(
+    (a) => a.status === "Izin" || a.status === "Sakit",
+  ).length;
+
+  document.getElementById("stat-hadir").innerText = hadir;
+  document.getElementById("stat-izin").innerText = izin;
+
+  const tbody = document.getElementById("admin-dash-rekap-body");
+  tbody.innerHTML = dataAbsensi
+    .slice(0, 5)
+    .map(
+      (a) => `
+        <tr>
+            <td class="p-4 text-slate-500">${a.waktu}</td>
+            <td class="p-4 font-mono">${a.nisn}</td>
+            <td class="p-4 font-semibold text-slate-900">${a.nama}</td>
+            <td class="p-4">${a.kelas}</td>
+            <td class="p-4"><span class="px-2 py-1 rounded-full text-[10px] font-bold ${a.status === "Hadir" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">${a.status}</span></td>
+        </tr>
+    `,
+    )
+    .join("");
+}
+
+function renderGuruTable() {
+  const tbody = document.getElementById("table-guru-body");
+  tbody.innerHTML = dataGuru
+    .map(
+      (g, idx) => `
+        <tr class="hover:bg-slate-50">
+            <td class="p-4 font-semibold text-slate-900">${g.nama}</td>
+            <td class="p-4 font-mono">${g.nip}</td>
+            <td class="p-4"><span class="px-2.5 py-1 bg-indigo-50 text-indigo-700 font-semibold rounded-lg text-[11px]">${g.kelas}</span></td>
+            <td class="p-4 text-center">
+                <button onclick="deleteGuru('${g.nip}')" class="text-rose-500 hover:text-rose-700 text-xs"><i class="fa-solid fa-trash"></i></button>
+            </td>
+        </tr>
+    `,
+    )
+    .join("");
+}
+
+// Tambah / Update Guru ke Supabase
+async function addGuru(e) {
+  e.preventDefault();
+  const nama = document.getElementById("guru-nama").value;
+  const nip = document.getElementById("guru-nip").value;
+  const kelas = document.getElementById("guru-kelas").value;
+
+  const { error } = await _supabase
+    .from("data_guru")
+    .upsert([{ nama, nip, kelas }], { onConflict: "nip" });
+
+  if (error) {
+    alert("Gagal menyimpan guru: " + error.message);
   } else {
-    startGuruCamera(mode);
+    await loadDataFromSupabase();
+    renderGuruTable();
+    document.getElementById("form-guru").reset();
   }
+}
+
+// Hapus Guru dari Supabase
+async function deleteGuru(nip) {
+  const { error } = await _supabase.from("data_guru").delete().eq("nip", nip);
+
+  if (error) {
+    alert("Gagal menghapus guru: " + error.message);
+  } else {
+    await loadDataFromSupabase();
+    renderGuruTable();
+  }
+}
+
+function renderSiswaCards() {
+  const container = document.getElementById("printable-area");
+  container.innerHTML = "";
+
+  dataSiswa.forEach((s, idx) => {
+    const card = document.createElement("div");
+    card.className =
+      "bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col items-center justify-between space-y-3 relative overflow-hidden";
+    card.innerHTML = `
+            <div class="w-full bg-indigo-800 text-white p-2 text-center text-[10px] font-bold rounded-xl tracking-wider flex items-center justify-center space-x-2">
+                <img src="./image/onsit.jpeg" class="w-4 h-4 object-contain bg-white rounded p-0.5">
+                <span>SMPN 162 JAKARTA</span>
+            </div>
+            <div class="text-center space-y-0.5">
+                <h4 class="font-bold text-slate-900 text-sm">${s.nama}</h4>
+                <p class="text-xs text-slate-500">NISN: ${s.nisn} | ${s.kelas}</p>
+            </div>
+            <div id="qrcode-admin-${idx}" class="p-2 bg-slate-50 border rounded-xl"></div>
+            <button onclick="deleteSiswa('${s.nisn}')" class="no-print text-xs text-rose-500 hover:text-rose-700 font-medium">Hapus Siswa</button>
+        `;
+    container.appendChild(card);
+
+    new QRCode(document.getElementById(`qrcode-admin-${idx}`), {
+      text: JSON.stringify({ nisn: s.nisn, nama: s.nama, kelas: s.kelas }),
+      width: 90,
+      height: 90,
+    });
+  });
+}
+
+// Tambah / Update Siswa ke Supabase
+async function addSiswa(e) {
+  e.preventDefault();
+  const nama = document.getElementById("siswa-nama").value;
+  const nisn = document.getElementById("siswa-nisn").value;
+  const kelas = document.getElementById("siswa-kelas").value;
+
+  const { error } = await _supabase
+    .from("data_siswa")
+    .upsert([{ nama, nisn, kelas }], { onConflict: "nisn" });
+
+  if (error) {
+    alert("Gagal menyimpan siswa: " + error.message);
+  } else {
+    if (currentUser && currentUser.nisn === nisn) currentUser.kelas = kelas;
+    await loadDataFromSupabase();
+    renderSiswaCards();
+    document.getElementById("form-siswa").reset();
+  }
+}
+
+// Hapus Siswa dari Supabase
+async function deleteSiswa(nisn) {
+  const { error } = await _supabase
+    .from("data_siswa")
+    .delete()
+    .eq("nisn", nisn);
+
+  if (error) {
+    alert("Gagal menghapus siswa: " + error.message);
+  } else {
+    await loadDataFromSupabase();
+    renderSiswaCards();
+  }
+}
+
+function renderRekapAdmin() {
+  const tbody = document.getElementById("table-rekap-admin-body");
+  const filterDate = document.getElementById("admin-filter-date")?.value;
+
+  let filteredLogs = dataAbsensi;
+  if (filterDate) {
+    filteredLogs = dataAbsensi.filter((a) => a.waktu.startsWith(filterDate));
+  }
+
+  tbody.innerHTML = filteredLogs
+    .map(
+      (a) => `
+        <tr class="hover:bg-slate-50">
+            <td class="p-4 text-slate-500">${a.waktu}</td>
+            <td class="p-4 font-mono">${a.nisn}</td>
+            <td class="p-4 font-semibold text-slate-900">${a.nama}</td>
+            <td class="p-4">${a.kelas}</td>
+            <td class="p-4"><span class="px-2 py-1 rounded-full text-[10px] font-bold ${a.status === "Hadir" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">${a.status}</span></td>
+        </tr>
+    `,
+    )
+    .join("");
 }
 
 function onScanSuccess(decodedText) {
   try {
     const parsed = JSON.parse(decodedText);
-    
     if (parsed.nisn && parsed.nama) {
-      const now = new Date().getTime();
-      
-      // Mencegah scan berulang (SPAM) dalam waktu kurang dari 5 detik untuk orang yang sama
-      if (lastScannedNISN === parsed.nisn && (now - lastScannedTime) < 5000) {
-        console.log("Mohon tunggu sebentar sebelum scan lagi (Cooldown).");
-        return;
-      }
-      
-      lastScannedNISN = parsed.nisn;
-      lastScannedTime = now;
-      
       recordAttendance(parsed);
     }
   } catch (e) {
-    console.log("QR Code tidak dapat diproses (Bukan format JSON yang benar).");
+    console.log("QR Code tidak dapat diproses.");
   }
 }
 
-// Simpan Presensi ke Supabase dengan Pengecekan Hari Ini
+// Simpan Presensi ke Supabase
 async function recordAttendance(siswa, status = "Hadir") {
   const now = new Date();
-  
-  const todayStr =
+  const timeStr =
     now.getFullYear() +
     "-" +
     String(now.getMonth() + 1).padStart(2, "0") +
     "-" +
-    String(now.getDate()).padStart(2, "0");
-
-  const existingRecord = dataAbsensi.find(
-    (a) => a.nisn === siswa.nisn && a.waktu.startsWith(todayStr)
-  );
-
-  if (existingRecord) {
-      console.log(`Siswa ${siswa.nama} sudah melakukan presensi hari ini.`);
-      alert(`Siswa ${siswa.nama} sudah tercatat absen hari ini!`);
-      return; 
-  }
-
-  const timeStr =
-    todayStr +
+    String(now.getDate()).padStart(2, "0") +
     " " +
     String(now.getHours()).padStart(2, "0") +
     ":" +
@@ -437,6 +485,357 @@ async function recordAttendance(siswa, status = "Hadir") {
     }
   } else {
     console.error("Gagal mencatat absensi:", error.message);
-    alert("Terjadi kesalahan saat mencatat absensi: " + error.message);
   }
+}
+
+function exportToCSV() {
+  let csv = "Waktu,NISN,Nama,Kelas,Status\n";
+  dataAbsensi.forEach((a) => {
+    csv += `"${a.waktu}","${a.nisn}","${a.nama}","${a.kelas}","${a.status}"\n`;
+  });
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.setAttribute("href", url);
+  a.setAttribute("download", "rekap_presensi.csv");
+  a.click();
+}
+
+// ================= GURU FUNCTIONS =================
+function switchTabGuru(tabId) {
+  stopScanners();
+  document
+    .querySelectorAll(".guru-tab")
+    .forEach((el) => el.classList.add("hidden"));
+  document.querySelectorAll(".nav-guru-btn").forEach((el) => {
+    el.classList.remove("bg-indigo-600", "text-white");
+    el.classList.add("text-slate-400");
+  });
+
+  document.getElementById(`guru-tab-${tabId}`).classList.remove("hidden");
+  const btn = document.getElementById(`btn-guru-${tabId}`);
+  if (btn) {
+    btn.classList.add("bg-indigo-600", "text-white");
+    btn.classList.remove("text-slate-400");
+  }
+
+  if (tabId === "dashboard") renderGuruDashboard();
+  if (tabId === "rekap") renderGuruRekap();
+  if (tabId === "scanner") startGuruCamera(guruFacingMode);
+}
+
+function toggleGuruCameraMode(mode) {
+  guruFacingMode = mode;
+  const btnBack = document.getElementById("btn-cam-back-guru");
+  const btnFront = document.getElementById("btn-cam-front-guru");
+
+  if (mode === "environment") {
+    btnBack.className =
+      "px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white transition flex items-center space-x-1";
+    btnFront.className =
+      "px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition flex items-center space-x-1";
+  } else {
+    btnFront.className =
+      "px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white transition flex items-center space-x-1";
+    btnBack.className =
+      "px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:bg-slate-100 transition flex items-center space-x-1";
+  }
+
+  startGuruCamera(mode);
+}
+
+function startGuruCamera(facingMode) {
+  if (!html5QrGuru) {
+    html5QrGuru = new Html5Qrcode("guru-qr-reader");
+  }
+  if (html5QrGuru.isScanning) {
+    html5QrGuru.stop().then(() => {
+      html5QrGuru.start(
+        { facingMode: facingMode },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (text) => {
+          onScanSuccess(text);
+          alert("Presensi berhasil dicatat!");
+        },
+      );
+    });
+  } else {
+    html5QrGuru
+      .start(
+        { facingMode: facingMode },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (text) => {
+          onScanSuccess(text);
+          alert("Presensi berhasil dicatat!");
+        },
+      )
+      .catch((err) => {
+        console.error("Gagal membuka kamera guru:", err);
+      });
+  }
+}
+
+function renderGuruDashboard() {
+  const assignedClass = currentUser.kelas || "Kelas 9-B";
+  const siswaKelas = dataSiswa.filter((s) => s.kelas === assignedClass);
+
+  const now = new Date();
+  const todayStr =
+    now.getFullYear() +
+    "-" +
+    String(now.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(now.getDate()).padStart(2, "0");
+
+  const hadirCount = dataAbsensi.filter(
+    (a) =>
+      a.kelas === assignedClass &&
+      a.status === "Hadir" &&
+      a.waktu.startsWith(todayStr),
+  ).length;
+
+  const izinCount = dataAbsensi.filter(
+    (a) =>
+      a.kelas === assignedClass &&
+      (a.status === "Izin" || a.status === "Sakit") &&
+      a.waktu.startsWith(todayStr),
+  ).length;
+
+  const alpaCount = dataAbsensi.filter(
+    (a) =>
+      a.kelas === assignedClass &&
+      a.status === "Alpa" &&
+      a.waktu.startsWith(todayStr),
+  ).length;
+
+  document.getElementById("guru-stat-hadir").innerText = hadirCount;
+  document.getElementById("guru-stat-izin").innerText = izinCount;
+  document.getElementById("guru-stat-alpa").innerText = alpaCount;
+
+  const tbody = document.getElementById("table-guru-siswa-body");
+  tbody.innerHTML = siswaKelas
+    .map((s) => {
+      const todayLog = dataAbsensi.find(
+        (a) => a.nisn === s.nisn && a.waktu.startsWith(todayStr),
+      );
+
+      const currentStatus = todayLog ? todayLog.status : "Belum Presensi";
+
+      let badgeClass = "bg-slate-100 text-slate-500";
+      if (currentStatus === "Hadir")
+        badgeClass = "bg-emerald-100 text-emerald-800";
+      else if (currentStatus === "Izin")
+        badgeClass = "bg-amber-100 text-amber-800";
+      else if (currentStatus === "Sakit")
+        badgeClass = "bg-blue-100 text-blue-800";
+      else if (currentStatus === "Alpa")
+        badgeClass = "bg-rose-100 text-rose-800";
+
+      return `
+            <tr class="hover:bg-slate-50" data-nisn="${s.nisn}" data-nama="${s.nama}" data-kelas="${s.kelas}">
+                <td class="p-4 font-mono">${s.nisn}</td>
+                <td class="p-4 font-semibold text-slate-900">${s.nama}</td>
+                <td class="p-4">${s.kelas}</td>
+                <td class="p-4 text-center">
+                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${badgeClass}">
+                        ${currentStatus}
+                    </span>
+                </td>
+                <td class="p-4 text-center">
+                    <select class="guru-status-select px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-medium outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm cursor-pointer">
+                        <option value="" selected>Tetap (${currentStatus})</option>
+                        <option value="Hadir">Hadir</option>
+                        <option value="Izin">Izin</option>
+                        <option value="Sakit">Sakit</option>
+                        <option value="Alpa">Alpa</option>
+                    </select>
+                </td>
+            </tr>
+        `;
+    })
+    .join("");
+}
+
+// Simpan Massal Perubahan Status oleh Guru
+async function saveAllStatusGuru() {
+  const rows = document.querySelectorAll("#table-guru-siswa-body tr");
+  let updatedCount = 0;
+
+  for (const row of rows) {
+    const nisn = row.getAttribute("data-nisn");
+    const nama = row.getAttribute("data-nama");
+    const kelas = row.getAttribute("data-kelas");
+    const selectElem = row.querySelector(".guru-status-select");
+    const newStatus = selectElem ? selectElem.value : "";
+
+    if (newStatus && newStatus !== "") {
+      await recordAttendance({ nisn, nama, kelas }, newStatus);
+      updatedCount++;
+    }
+  }
+
+  if (updatedCount > 0) {
+    alert(`Berhasil menyimpan status presensi untuk ${updatedCount} siswa!`);
+    renderGuruDashboard();
+    renderGuruRekap();
+  } else {
+    alert("Tidak ada perubahan status yang dipilih.");
+  }
+}
+
+async function updateStatusSiswaByGuru(nisn, nama, kelas, newStatus) {
+  if (!newStatus) return;
+
+  await recordAttendance({ nisn, nama, kelas }, newStatus);
+  renderGuruDashboard();
+  renderGuruRekap();
+}
+
+function renderGuruRekap() {
+  const assignedClass = currentUser.kelas || "Kelas 9-B";
+  const classLogs = dataAbsensi.filter((a) => a.kelas === assignedClass);
+
+  const tbody = document.getElementById("table-guru-rekap-body");
+  tbody.innerHTML = classLogs
+    .map(
+      (a) => `
+        <tr>
+            <td class="p-4 text-slate-500">${a.waktu}</td>
+            <td class="p-4 font-mono">${a.nisn}</td>
+            <td class="p-4 font-semibold text-slate-900">${a.nama}</td>
+            <td class="p-4"><span class="px-2 py-1 rounded-full text-[10px] font-bold ${a.status === "Hadir" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">${a.status}</span></td>
+        </tr>
+    `,
+    )
+    .join("");
+}
+
+// ================= SISWA FUNCTIONS =================
+function switchTabSiswa(tabId) {
+  stopScanners();
+  document
+    .querySelectorAll(".siswa-tab")
+    .forEach((el) => el.classList.add("hidden"));
+  document.querySelectorAll(".nav-siswa-btn").forEach((el) => {
+    el.classList.remove("bg-indigo-600", "text-white");
+    el.classList.add("text-slate-400");
+  });
+
+  document.getElementById(`siswa-tab-${tabId}`).classList.remove("hidden");
+  const btn = document.getElementById(`btn-siswa-${tabId}`);
+  if (btn) {
+    btn.classList.add("bg-indigo-600", "text-white");
+    btn.classList.remove("text-slate-400");
+  }
+
+  if (tabId === "kartu") renderSiswaCardView();
+  if (tabId === "riwayat") renderSiswaRiwayat();
+  if (tabId === "rekap") renderSiswaRekap();
+}
+
+function renderSiswaCardView() {
+  document.getElementById("siswa-card-nama").innerText = currentUser.nama;
+  document.getElementById("siswa-card-nisn").innerText = currentUser.nisn;
+  document.getElementById("siswa-card-kelas").innerText = currentUser.kelas;
+
+  const qrContainer = document.getElementById("siswa-self-qrcode");
+  qrContainer.innerHTML = "";
+
+  new QRCode(qrContainer, {
+    text: JSON.stringify({
+      nisn: currentUser.nisn,
+      nama: currentUser.nama,
+      kelas: currentUser.kelas,
+    }),
+    width: 140,
+    height: 140,
+  });
+}
+
+function renderSiswaRiwayat() {
+  const logs = dataAbsensi.filter((a) => a.nisn === currentUser.nisn);
+  const tbody = document.getElementById("table-siswa-riwayat-body");
+
+  if (logs.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="2" class="p-4 text-center text-slate-400">Belum ada riwayat presensi.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = logs
+    .map(
+      (a) => `
+        <tr>
+            <td class="p-4 text-slate-600 font-medium">${a.waktu}</td>
+            <td class="p-4"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${a.status}</span></td>
+        </tr>
+    `,
+    )
+    .join("");
+}
+
+function renderSiswaRekap() {
+  const logs = dataAbsensi.filter((a) => a.nisn === currentUser.nisn);
+
+  const totalHadir = logs.filter((a) => a.status === "Hadir").length;
+  const totalIzin = logs.filter((a) => a.status === "Izin").length;
+  const totalSakit = logs.filter((a) => a.status === "Sakit").length;
+  const totalAlpa = logs.filter((a) => a.status === "Alpa").length;
+
+  document.getElementById("siswa-stat-hadir").innerText = totalHadir;
+  document.getElementById("siswa-stat-izin").innerText = totalIzin;
+  document.getElementById("siswa-stat-sakit").innerText = totalSakit;
+  document.getElementById("siswa-stat-alpa").innerText = totalAlpa;
+
+  const totalPertemuan = logs.length || 1;
+  const percentage = Math.round((totalHadir / totalPertemuan) * 100);
+
+  document.getElementById("siswa-persentase-hadir").innerText =
+    percentage + "%";
+  document.getElementById("siswa-progress-bar").style.width = percentage + "%";
+}
+
+function downloadOrPrintSelfCard() {
+  const cardElement = document.querySelector("#siswa-tab-kartu .max-w-sm");
+
+  if (!cardElement) {
+    window.print();
+    return;
+  }
+
+  // Buat kontainer khusus cetak sementara
+  const printContainer = document.createElement("div");
+  printContainer.id = "temp-print-area";
+  printContainer.className = "flex justify-center items-center p-8";
+  printContainer.innerHTML = cardElement.outerHTML;
+
+  document.body.appendChild(printContainer);
+
+  const style = document.createElement("style");
+  style.id = "temp-print-style";
+  style.innerHTML = `
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #temp-print-area, #temp-print-area * {
+        visibility: visible !important;
+      }
+      #temp-print-area {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        display: flex !important;
+        justify-content: center !important;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+
+  window.print();
+
+  setTimeout(() => {
+    printContainer.remove();
+    style.remove();
+  }, 500);
 }
