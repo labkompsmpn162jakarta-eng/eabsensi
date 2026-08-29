@@ -1,23 +1,103 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+/* =========================================================
+   STYLE.CSS - OPTIMALISASI MOBILE & RESPONSIF SMPN 162
+   ========================================================= */
 
-body {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap");
+
+* {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  box-sizing: border-box;
 }
 
+body {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  margin: 0;
+  padding: 0;
+  background-color: #f8fafc;
+  color: #1e293b;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Optimisasi Tampilan Tabel di HP (Bisa digeser horizontal dengan mulus) */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Penyesuaian Kamera Scanner QR di Mobile agar pas di layar kecil */
+#admin-qr-reader,
+#guru-qr-reader {
+  border: none !important;
+  background: transparent !important;
+  width: 100% !important;
+}
+#admin-qr-reader video,
+#guru-qr-reader video {
+  border-radius: 1rem;
+  object-fit: cover;
+  width: 100% !important;
+}
+
+/* Penyesuaian Elemen Form & Input di HP agar tidak zoom otomatis */
+input,
+select,
+textarea {
+  font-size: 16px !important; /* Mencegah auto-zoom pada perangkat iOS/Android */
+}
+
+@media (max-width: 640px) {
+  /* Padding container utama disesuaikan di layar HP kecil */
+  main > div {
+    padding: 1rem !important;
+  }
+}
+
+/* Konfigurasi Cetak / Print Kartu Pelajar (Admin & Siswa) */
 @media print {
-    body * {
-        visibility: hidden;
-    }
-    #printable-area, #printable-area * {
-        visibility: visible;
-    }
-    #printable-area {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-    }
-    .no-print {
-        display: none !important;
-    }
+  body * {
+    visibility: hidden;
+  }
+  
+  /* Tampilkan area cetak admin ATAU kartu digital siswa */
+  #printable-area,
+  #printable-area *,
+  #siswa-tab-kartu .max-w-sm,
+  #siswa-tab-kartu .max-w-sm * {
+    visibility: visible;
+  }
+  
+  #printable-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+
+  #siswa-tab-kartu .max-w-sm {
+    position: absolute;
+    left: 50%;
+    top: 20px;
+    transform: translateX(-50%);
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
 }
